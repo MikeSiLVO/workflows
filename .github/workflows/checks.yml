@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       deps:
-        description: Extra pip packages so pyright can resolve third-party imports
+        description: Extra pip packages so pyright and tests can resolve third-party imports
         required: false
         type: string
         default: ''
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Install pytest
-        run: pip install -r .test-pins/.github/requirements-test.txt
+      - name: Install dependencies
+        run: pip install -r .test-pins/.github/requirements-test.txt ${{ inputs.deps }}
       - name: Pytest
         run: python -m pytest tests -q

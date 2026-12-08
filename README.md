@@ -93,8 +93,7 @@ jobs:
 - A reusable cannot declare its own `on:` triggers. They belong to the stub.
 - `workflow_dispatch` inputs do not reach the reusable on their own. Forward them with `with:`.
 - `GITHUB_TOKEN` cannot write to another repo, which is why `deploy-to-repo` takes a PAT.
-- `checks` runs without the repo's local environment. An add-on importing pip packages must list
-  them in `deps`, or pyright reports missing imports that pass locally.
+- `checks` runs without the repo's local environment. An add-on importing pip packages must list them in `deps`, or pyright and the tests report missing imports that pass locally.
 
 Ready-to-copy sets live in `examples/addon/` and `examples/skin/`. Copy one into a repo's
 `.github/workflows/` and replace `OWNER/REPO`.
