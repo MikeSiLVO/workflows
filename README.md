@@ -9,7 +9,7 @@ Reusable GitHub Actions workflows and issue templates shared across a set of Kod
 
 ## Reusable workflows
 
-Called from a repo with `uses: MikeSiLVO/workflows/.github/workflows/<name>.yml@vX.Y.Z`, the newest tag.
+Called from a repo with `uses: MikeSiLVO/workflows/.github/workflows/<name>.yml@vX.Y.Z`, see **Versioning**.
 
 | Workflow | What it does | Inputs and secrets |
 |---|---|---|
@@ -28,7 +28,7 @@ Also in this repo:
 
 - `sync-templates.yml` renders the issue templates and pushes them to every repo in `targets.json`. It runs when `templates/**` or `targets.json` change, or on manual dispatch with an optional `only=<repo>`. See **Issue templates**.
 - `.github/requirements-lint.txt` holds the ruff and pyright pins, `.github/requirements-test.txt` the pytest pin. `checks.yml` fetches each from here at the tag the stub pins, so a repo lints and tests against the versions that belong to its release and not whatever its own tree holds. kodistubs stays a `checks.yml` input, so a consumer can override that one.
-- `.github/dependabot.yml` does weekly grouped updates, one group for the actions and one for the Python pins.
+- `.github/dependabot.yml` does grouped updates on the 1st of each month, one group for the actions and one for the Python pins.
 - `vendor/kdk/` holds the kdk wheel `kdk.yml` installs, with its dependencies (lxml for cp312, rich and its pure-Python dependencies) and `SHA256SUMS`. Dependabot does not see it. To move to a newer kdk, build the wheel from a pushed kdk commit, keep exactly one kdk wheel in the folder and regenerate the checksums:
 
   ```
@@ -146,6 +146,7 @@ For each repo the sync checks it out and takes the row's `kind`, or without one 
    ```
 3. Include the repo in the `SYNC_TOKEN` PAT with Contents write.
 4. Add a `DEPLOY_TOKEN` secret to the repo for deploy.
+5. Copy `examples/dependabot.yml` to `.github/dependabot.yml` and replace `OWNER`.
 
 Add-ons and skins are detected from `addon.xml`. A repo without one, like kdk and KodiDevKit, sets `"kind": "validator"` in its row and needs only steps 2 and 3.
 
@@ -203,11 +204,25 @@ git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Nothing picks it up until a consumer changes its `uses:` line, and Dependabot does that part. Its `github-actions` ecosystem reads reusable `uses:` refs, so each repo gets a PR for the new tag and its own CI is the gate. With `patterns: ["*"]` all of a repo's stubs move in one PR. Dependabot holds a new tag back for 3 days, so a repo that needs one sooner takes it by editing its stubs by hand.
+### When to tag
+
+Once a month, between the 1st and the 8th, and only when something a stub runs has changed since the last tag. This prints nothing when no tag is needed:
+
+```
+git diff --stat $(git describe --tags --abbrev=0) -- .github/workflows '.github/requirements-*.txt' vendor ':!.github/workflows/sync-templates.yml'
+```
+
+Templates, `targets.json`, `sync-templates.yml` and docs work from `main` and never need a tag. A fix that a repo is waiting for is tagged right away.
+
+### How a repo moves to a tag
+
+Nothing picks a tag up until a consumer changes its `uses:` line, and Dependabot does that part. Its `github-actions` ecosystem reads reusable `uses:` refs, so each repo gets a PR for the new tag and its own CI is the gate. With `examples/dependabot.yml` that PR comes on the 8th of the month and moves all of the repo's stubs at once. Dependabot holds a new tag back for 3 days, and the `cooldown` exclude in that file lifts this for the tags here. A repo that needs a tag sooner takes it by editing its stubs by hand.
 
 A moving `v1` would do the opposite: force-pushing it fires an untested change into every consumer at once, including adopters whose repos cannot be tested from here. Raise the major for a change consumers have to adapt to. Either way the tag a repo is on keeps working, so a repo whose deploy a release breaks just stays where it is.
 
 `uses:` takes no expressions, so each stub carries the tag literally. Grouping the Dependabot updates is what keeps that one review instead of eight.
+
+A stub on an older tag is out of date only when its reusable, or a path that reusable fetches from here with `sparse-checkout`, has changed since that tag.
 
 `v1` is frozen at its last release, `v1.3.0`, for anything still pinned to it.
 
