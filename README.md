@@ -20,7 +20,7 @@ Called from a repo with `uses: MikeSiLVO/workflows/.github/workflows/<name>.yml@
 | `stale-issues.yml` | Marks `needs-info` issues stale after 14 quiet days and closes them 7 days later. Pull requests are left alone | `only_labels`, `days_before_stale`, `days_before_close`, `stale_message`, `close_message`. Job needs `issues: write` |
 | `make-release.yml` | Zips the add-on with dev files removed and makes a GitHub release from the `addon.xml` version and `<news>`. A `~alpha` or `~beta` version is marked a prerelease | Job needs `contents: write` |
 | `deploy-to-repo.yml` | Packages the add-on into `<repo_target>/<channel>/<id>/` with its `addon.xml` and `<assets>` files, and rebuilds `addons.xml`. Deploys that run at the same time all land. For skins it packs `media/` into a bundle first, see **Skin texture packing** | `channel` (default `piers`), `repo_target` (default `repository.silvo`). Secret `DEPLOY_TOKEN`. The target repo must contain `_repo_generator.py` |
-| `close-translation-prs.yml` | Closes a PR from anyone but Weblate that changes a `strings.po`, with a comment pointing to Weblate. A PR that also changes `en_gb`, or carries the `keep-open` label, stays open. To reopen a closed one, add `keep-open` first | `pr_number`. Job needs `issues: write` and `pull-requests: write` |
+| `close-translation-prs.yml` | Closes a PR from anyone but Weblate that changes a `strings.po`, with a comment pointing to Weblate. A PR that also changes `en_gb`, or carries the `keep-open` label, stays open. To reopen a closed one, add `keep-open` first | `pr_number`. Job needs `issues: write` and `pull-requests: write`, and the repo an Actions policy, see **Allowing `pull_request_target`** |
 | `sync-addon-metadata-translations.yml` | Runs xbmc's `sync_addon_metadata_translations` and commits any change straight to `main` | Job needs `contents: write` |
 | `kdk.yml` | Validates a skin with kdk, the version vendored in `vendor/kdk/` here, on Linux so file paths are checked case-sensitively. Errors fail the job; warnings show as annotations. The skin's `.kdk.json` applies | `strict`, fail on warnings too (default `false`) |
 
@@ -92,6 +92,23 @@ Ready-to-copy sets live in `examples/addon/` and `examples/skin/`. Copy one into
 
 A skin has no Python, so it drops `checks` and gets `kdk` instead. Its bugs are visual rather than log-based, so it uses `needs-info` in place of `issue-triage`, which exists to chase a log link. `addon-checker` validates skins too and can be added, but a skin depending on a beta of another add-on will fail it on the version check until that dependency ships.
 
+### Allowing `pull_request_target`
+
+GitHub blocks `pull_request_target` on public repos by default. `close-translation-prs` then ends in `startup_failure`, with the reason shown only on the run's web page. Allow the trigger for that one file:
+
+```
+gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'EOF'
+{
+  "name": "Allow pull_request_target for close-translation-prs",
+  "enforcement": "active",
+  "conditions": {"workflow_path": {"include": [".github/workflows/close-translation-prs.yml"], "exclude": []}},
+  "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target", "workflow_dispatch"]}}]
+}
+EOF
+```
+
+An event missing from `allowed_events` is blocked for that file, which is why `workflow_dispatch` is listed. A blocked run cannot be re-run; the next event on the PR starts a new one.
+
 ---
 
 ## Skin texture packing
@@ -147,6 +164,7 @@ For each repo the sync checks it out and takes the row's `kind`, or without one 
 3. Include the repo in the `SYNC_TOKEN` PAT with Contents write.
 4. Add a `DEPLOY_TOKEN` secret to the repo for deploy.
 5. Copy `examples/dependabot.yml` to `.github/dependabot.yml` and replace `OWNER`.
+6. With the `close-translation-prs` stub, add the policy from **Allowing `pull_request_target`**.
 
 Add-ons and skins are detected from `addon.xml`. A repo without one, like kdk and KodiDevKit, sets `"kind": "validator"` in its row and needs only steps 2 and 3.
 
