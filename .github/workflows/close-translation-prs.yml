@@ -68,7 +68,7 @@ jobs:
                   "",
                   "A modified strings.po file was detected.",
                   "",
-                  "Translations are not accepted through PRs, please use Weblate if you'd like to contribute to the translations.",
+                  "Translations are not accepted through PRs, please use [Weblate](https://kodi.weblate.cloud/) if you'd like to contribute to the translations. You can register [here](https://forum.kodi.tv/showthread.php?tid=363132).",
                   "",
                   "If you feel this PR was closed in error, please reply below.",
                   "",
