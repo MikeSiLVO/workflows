@@ -21,7 +21,7 @@ on:
         default: |
           > **Automated reply** from a bot.
 
-          This issue is still missing the requested debug log and hasn't had a reply in a while. It'll be closed in 7 days if nothing's added. Just reply with the log to keep it open.
+          This issue is still missing the details asked for above and hasn't had a reply in a while. It'll be closed in 7 days if nothing's added. Just add them to keep it open.
 
           _This was posted automatically._
       close_message:
@@ -30,7 +30,7 @@ on:
         default: |
           > **Automated reply** from a bot.
 
-          Closing since no debug log was added. Add one any time and this can be reopened.
+          Closing since the missing details weren't added. Add them any time and this can be reopened.
 
           _This was posted automatically._
 
