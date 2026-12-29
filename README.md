@@ -29,12 +29,11 @@ Also in this repo:
 - `sync-templates.yml` renders the issue templates and pushes them to every repo in `targets.json`. It runs when `templates/**` or `targets.json` change, or on manual dispatch with an optional `only=<repo>`. See **Issue templates**.
 - `.github/requirements-lint.txt` holds the ruff and pyright pins, `.github/requirements-test.txt` the pytest pin. `checks.yml` fetches each from here at the tag the stub pins, so a repo lints and tests against the versions that belong to its release and not whatever its own tree holds. kodistubs stays a `checks.yml` input, so a consumer can override that one.
 - `.github/dependabot.yml` does grouped updates on the 1st of each month, one group for the actions and one for the Python pins.
-- `vendor/kdk/` holds the kdk wheel `kdk.yml` installs, with its dependencies (lxml for cp312, rich and its pure-Python dependencies) and `SHA256SUMS`. Dependabot does not see it. To move to a newer kdk, build the wheel from a pushed kdk commit, keep exactly one kdk wheel in the folder and regenerate the checksums:
+- `vendor/kdk/` holds the kdk wheel `kdk.yml` installs, with its dependencies (lxml for cp312, rich and its pure-Python dependencies) and `SHA256SUMS`. Dependabot does not see it. To move to a newer kdk, take its wheel from PyPI, replace the lxml and rich wheels too if it needs newer ones, keep exactly one kdk wheel in the folder and regenerate the checksums:
 
   ```
-  git -C <kdk> archive <sha> | tar -x -C <tmp>
-  sed -i 's/^__version__ = "X.Y.Z"$/__version__ = "X.Y.Z+<sha7>"/' <tmp>/src/kdk/__init__.py
-  pip wheel --no-deps -w vendor/kdk <tmp>
+  rm vendor/kdk/kdk-*.whl
+  pip download --no-deps -d vendor/kdk kdk==X.Y.Z
   cd vendor/kdk && sha256sum *.whl > SHA256SUMS
   ```
 
