@@ -1,4 +1,4 @@
-name: Kodi addon-checker
+name: Kodi add-on check
 
 on:
   push:

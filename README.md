@@ -14,7 +14,7 @@ Called from a repo with `uses: MikeSiLVO/workflows/.github/workflows/<name>.yml@
 | Workflow | What it does | Inputs and secrets |
 |---|---|---|
 | `checks.yml` | `ruff check` and `pyright`, at the versions pinned in `.github/requirements-lint.txt` here. With `tests`, also `pytest tests` on Python 3.12 in its own job, pytest pinned in `.github/requirements-test.txt` | `deps`, extra pip packages for both jobs; `kodistubs` version (default `21.0.0`); `tests` (default `false`) |
-| `addon-checker.yml` | Runs `kodi-addon-checker` on a copy without dev files, in a folder named the add-on id so the id check passes. The Kodi repo add-on lists it checks versions against can be up to a week old | `kodi_branch`, the Kodi branch to check against (default `piers`) |
+| `addon-checker.yml` | Checks an add-on against the Kodi repo's rules with kdk, the version vendored in `vendor/kdk/` here, on a copy without dev files. Imports are checked against the Kodi repo's current add-on list. Errors fail the job; warnings and hints show as annotations, and the log has the full list. The add-on's version is not compared with the one in the Kodi repo | `kodi_branch`, the Kodi repo branch to check against (default `piers`) |
 | `issue-triage.yml` | Checks new issues against the repo's own issue forms, see **Issues that skip the form**. Also labels a bug report `needs-info` until a log link is posted in the body or a human comment, then clears it | `issue_number`; `require_log`, ask for that log link (default `true`). Job needs `issues: write`, and `contents: read` in a private repo |
 | `needs-info.yml` | Comments a nudge when the `needs-info` label is added | `message` (required), `label` (default `needs-info`). Job needs `issues: write` |
 | `stale-issues.yml` | Marks `needs-info` issues stale after 14 quiet days and closes them 7 days later. Pull requests are left alone | `only_labels`, `days_before_stale`, `days_before_close`, `stale_message`, `close_message`. Job needs `issues: write` |
@@ -29,13 +29,17 @@ Also in this repo:
 - `sync-templates.yml` renders the issue templates and pushes them to every repo in `targets.json`. It runs when `templates/**` or `targets.json` change, or on manual dispatch with an optional `only=<repo>`. See **Issue templates**.
 - `.github/requirements-lint.txt` holds the ruff and pyright pins, `.github/requirements-test.txt` the pytest pin. `checks.yml` fetches each from here at the tag the stub pins, so a repo lints and tests against the versions that belong to its release and not whatever its own tree holds. kodistubs stays a `checks.yml` input, so a consumer can override that one.
 - `.github/dependabot.yml` does grouped updates on the 1st of each month, one group for the actions and one for the Python pins.
-- `vendor/kdk/` holds the kdk wheel `kdk.yml` installs, with its dependencies (lxml for cp312, rich and its pure-Python dependencies) and `SHA256SUMS`. Dependabot does not see it. To move to a newer kdk, take its wheel from PyPI, replace the lxml and rich wheels too if it needs newer ones, keep exactly one kdk wheel in the folder and regenerate the checksums:
+- `vendor/kdk/` holds the kdk wheel `kdk.yml` and `addon-checker.yml` install, with its dependencies (lxml for cp312, rich and its pure-Python dependencies) and `SHA256SUMS`. Dependabot does not see it. To move to a newer kdk, build its wheel from a pushed kdk commit, replace the lxml and rich wheels too if it needs newer ones, keep exactly one kdk wheel in the folder and regenerate the checksums:
 
   ```
+  git -C <kdk> archive <sha> | tar -x -C <tmp>
+  sed -i 's/^__version__ = "X.Y.Z"$/__version__ = "X.Y.Z+<sha7>"/' <tmp>/src/kdk/__init__.py
   rm vendor/kdk/kdk-*.whl
-  pip download --no-deps -d vendor/kdk kdk==X.Y.Z
+  pip wheel --no-deps -w vendor/kdk <tmp>
   cd vendor/kdk && sha256sum *.whl > SHA256SUMS
   ```
+
+  For a released kdk, `pip download --no-deps -d vendor/kdk kdk==X.Y.Z` replaces the first two lines and the build.
 
 ---
 
@@ -90,7 +94,7 @@ Ready-to-copy sets live in `examples/addon/`, `examples/skin/` and `examples/val
 - **Skin (8):** `kdk`, `issue-triage`, `needs-info`, `stale-issues`, `make-release`, `deploy-to-repo`, `close-translation-prs`, `sync-addon-metadata-translations`.
 - **Validator (2):** `issue-triage`, `stale-issues`.
 
-A skin has no Python, so it drops `checks` and gets `kdk` instead. Its bugs are visual rather than log-based, so its `issue-triage` stub sets `require_log: false` and it adds `needs-info` to ask for more detail by hand. The validator stub sets `require_log: false` too, since those bugs come with no Kodi log. `addon-checker` validates skins too and can be added, but a skin depending on a beta of another add-on will fail it on the version check until that dependency ships.
+A skin has no Python, so it drops `checks` and gets `kdk` instead. Its bugs are visual rather than log-based, so its `issue-triage` stub sets `require_log: false` and it adds `needs-info` to ask for more detail by hand. The validator stub sets `require_log: false` too, since those bugs come with no Kodi log.
 
 ### Allowing `pull_request_target`
 
