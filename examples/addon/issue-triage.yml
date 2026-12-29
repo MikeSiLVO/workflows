@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       issue_number:
-        description: 'Issue number to run the log check against'
+        description: 'Issue number to check'
         required: true
         type: string
 

@@ -3,7 +3,7 @@
 Reusable GitHub Actions workflows and issue templates shared across a set of Kodi add-ons and skins. The CI is written here once. Each add-on or skin repo carries only small stub workflows that call these. It is set up for one specific group of repos, but the layout is a general pattern.
 
 - **Add-ons** and **skins** (`skin.*`) each use their own set, see **Which stubs by kind**.
-- **kdk and KodiDevKit**, which are not add-ons, take only the issue templates.
+- **kdk and KodiDevKit**, which are not add-ons, take only the issue templates and the two issue stubs.
 
 ---
 
@@ -15,7 +15,7 @@ Called from a repo with `uses: MikeSiLVO/workflows/.github/workflows/<name>.yml@
 |---|---|---|
 | `checks.yml` | `ruff check` and `pyright`, at the versions pinned in `.github/requirements-lint.txt` here. With `tests`, also `pytest tests` on Python 3.12 in its own job, pytest pinned in `.github/requirements-test.txt` | `deps`, extra pip packages for both jobs; `kodistubs` version (default `21.0.0`); `tests` (default `false`) |
 | `addon-checker.yml` | Runs `kodi-addon-checker` on a copy without dev files, in a folder named the add-on id so the id check passes. The Kodi repo add-on lists it checks versions against can be up to a week old | `kodi_branch`, the Kodi branch to check against (default `piers`) |
-| `issue-triage.yml` | Labels a bug report `needs-info` until a log link is posted in the body or a human comment, then clears it | `issue_number`. Job needs `issues: write` |
+| `issue-triage.yml` | Checks new issues against the repo's own issue forms, see **Issues that skip the form**. Also labels a bug report `needs-info` until a log link is posted in the body or a human comment, then clears it | `issue_number`; `require_log`, ask for that log link (default `true`). Job needs `issues: write`, and `contents: read` in a private repo |
 | `needs-info.yml` | Comments a nudge when the `needs-info` label is added | `message` (required), `label` (default `needs-info`). Job needs `issues: write` |
 | `stale-issues.yml` | Marks `needs-info` issues stale after 14 quiet days and closes them 7 days later. Pull requests are left alone | `only_labels`, `days_before_stale`, `days_before_close`, `stale_message`, `close_message`. Job needs `issues: write` |
 | `make-release.yml` | Zips the add-on with dev files removed and makes a GitHub release from the `addon.xml` version and `<news>`. A `~alpha` or `~beta` version is marked a prerelease | Job needs `contents: write` |
@@ -82,14 +82,15 @@ jobs:
 - `GITHUB_TOKEN` cannot write to another repo, which is why `deploy-to-repo` takes a PAT.
 - `checks` runs without the repo's local environment. An add-on importing pip packages must list them in `deps`, or pyright and the tests report missing imports that pass locally.
 
-Ready-to-copy sets live in `examples/addon/` and `examples/skin/`. Copy one into a repo's `.github/workflows/` and replace `OWNER/REPO`.
+Ready-to-copy sets live in `examples/addon/`, `examples/skin/` and `examples/validator/`. Copy one into a repo's `.github/workflows/` and replace `OWNER/REPO`.
 
 ### Which stubs by kind
 
 - **Add-on (8):** `checks`, `addon-checker`, `issue-triage`, `stale-issues`, `make-release`, `deploy-to-repo`, `close-translation-prs`, `sync-addon-metadata-translations`.
-- **Skin (7):** `kdk`, `needs-info`, `stale-issues`, `make-release`, `deploy-to-repo`, `close-translation-prs`, `sync-addon-metadata-translations`.
+- **Skin (8):** `kdk`, `issue-triage`, `needs-info`, `stale-issues`, `make-release`, `deploy-to-repo`, `close-translation-prs`, `sync-addon-metadata-translations`.
+- **Validator (2):** `issue-triage`, `stale-issues`.
 
-A skin has no Python, so it drops `checks` and gets `kdk` instead. Its bugs are visual rather than log-based, so it uses `needs-info` in place of `issue-triage`, which exists to chase a log link. `addon-checker` validates skins too and can be added, but a skin depending on a beta of another add-on will fail it on the version check until that dependency ships.
+A skin has no Python, so it drops `checks` and gets `kdk` instead. Its bugs are visual rather than log-based, so its `issue-triage` stub sets `require_log: false` and it adds `needs-info` to ask for more detail by hand. The validator stub sets `require_log: false` too, since those bugs come with no Kodi log. `addon-checker` validates skins too and can be added, but a skin depending on a beta of another add-on will fail it on the version check until that dependency ships.
 
 ### Allowing `pull_request_target`
 
@@ -151,6 +152,15 @@ For each repo the sync checks it out and takes the row's `kind`, or without one 
 
 `{{ADDON_NAME}}` is quoted everywhere it is used, because skin names can contain a colon, like `Aeon Nox: SiLVO`, that would break the YAML.
 
+### Issues that skip the form
+
+An issue opened through the API or `gh` never sees the form and gets no label. `issue-triage.yml` handles those:
+
+- **When it is opened**, the bot adds `needs-info` and asks the reporter to edit in the sections, with the headings of each form ready to copy.
+- **When it is edited** and has a heading for every required field of one form, the bot adds that form's labels and clears `needs-info`. A bug report without a log link keeps `needs-info` and gets the log request, unless `require_log` is `false`.
+- **An issue with any label** other than `needs-info` or `stale` skips the form check, so labeling one by hand is enough. `bug` still brings the log request, unless `require_log` is `false`. Remove `needs-info` by hand as well, or `stale-issues` still closes it.
+- **An older issue** is never asked on its own. Run the stub by hand with its number to ask.
+
 ---
 
 ## Adding a repo
@@ -165,7 +175,7 @@ For each repo the sync checks it out and takes the row's `kind`, or without one 
 5. Copy `examples/dependabot.yml` to `.github/dependabot.yml` and replace `OWNER`.
 6. With the `close-translation-prs` stub, add the policy from **Allowing `pull_request_target`**.
 
-Add-ons and skins are detected from `addon.xml`. A repo without one, like kdk and KodiDevKit, sets `"kind": "validator"` in its row and needs only steps 2 and 3.
+Add-ons and skins are detected from `addon.xml`. A repo without one, like kdk and KodiDevKit, sets `"kind": "validator"` in its row and needs only steps 1 to 3.
 
 ---
 
