@@ -149,7 +149,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Deploy to channel and push
+        id: deploy
         env:
+          EVENT: ${{ github.event_name }}
           ADDON_ID: ${{ steps.metadata.outputs.addon_id }}
           VERSION: ${{ steps.metadata.outputs.version }}
           ZIP_NAME: ${{ steps.package.outputs.zip_name }}
@@ -176,6 +178,15 @@ jobs:
             git -C target-repo fetch -q origin main
             git -C target-repo reset -q --hard origin/main
             git -C target-repo clean -fdq
+
+            if [ "$EVENT" = push ] && [ -f "$DEST/addon.xml" ]; then
+              live=$(python3 -c 'import sys, xml.etree.ElementTree as ET; print(ET.parse(sys.argv[1]).getroot().get("version"))' "$DEST/addon.xml")
+              if dpkg --compare-versions "$VERSION" lt "$live"; then
+                echo "::notice::${ADDON_ID} ${VERSION} not deployed, ${CHANNEL} has ${live}"
+                echo "newer=${live}" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
 
             mkdir -p "$DEST"
             rm -f "$DEST"/*.zip
@@ -205,6 +216,7 @@ jobs:
           exit 1
 
       - name: Summary
+        if: steps.deploy.outputs.newer == ''
         env:
           ADDON_ID: ${{ steps.metadata.outputs.addon_id }}
           VERSION: ${{ steps.metadata.outputs.version }}
